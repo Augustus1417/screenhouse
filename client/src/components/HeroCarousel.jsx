@@ -30,7 +30,7 @@ function usePrefersReducedMotion() {
   return reducedMotion
 }
 
-function CarouselSlide({ movie, index, activeIndex, length, nextShowing, today, onSelect, onWatchTrailer, trailerTriggerRef }) {
+function CarouselSlide({ movie, index, activeIndex, instantSlideChange, length, nextShowing, today, onSelect, onWatchTrailer, trailerTriggerRef }) {
   const [backdropFailed, setBackdropFailed] = useState(false)
   const config = MOVIE_CONFIG[movie.id]
   const backdrop = CAROUSEL_CONFIG[movie.id]?.backdrop
@@ -45,8 +45,8 @@ function CarouselSlide({ movie, index, activeIndex, length, nextShowing, today, 
       <img src={useBackdrop ? backdrop : movie.imgCover} alt="" loading={index === 0 ? 'eager' : 'lazy'} className={`h-full w-full scale-110 object-cover blur-xl ${useBackdrop ? 'opacity-30' : 'opacity-25'}`} onError={() => setBackdropFailed(true)} />
       <div className="absolute inset-0 bg-cinema-background/80" />
     </div>
-    <AnimatePresence mode="wait" initial={false}>
-      {index === activeIndex && <m.div key={movie.id} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8 }} transition={{ duration: MOTION_DURATION.quick, ease: EASE_OUT }} className="relative grid min-h-[560px] items-center gap-5 p-5 sm:min-h-[380px] sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-8 sm:p-8 lg:min-h-[420px] lg:grid-cols-[210px_minmax(0,1fr)]">
+    <AnimatePresence mode="wait" initial={false} custom={instantSlideChange ? 0 : MOTION_DURATION.quick}>
+      {index === activeIndex && <m.div key={movie.id} initial={instantSlideChange ? false : { opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit="exit" variants={{ exit: (duration) => ({ opacity: 0, x: -8, transition: { duration, ease: EASE_OUT } }) }} transition={{ duration: instantSlideChange ? 0 : MOTION_DURATION.quick, ease: EASE_OUT }} className="relative grid min-h-[560px] items-center gap-5 p-5 sm:min-h-[380px] sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-8 sm:p-8 lg:min-h-[420px] lg:grid-cols-[210px_minmax(0,1fr)]">
         <Poster movie={movie} loading={index === 0 ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : undefined} className="mx-auto w-32 border border-cinema-border shadow-clay-sm sm:mx-0 sm:w-full" />
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-300">Now showing</p>
@@ -150,12 +150,14 @@ export function HeroCarousel({ movies, onSelect, now }) {
   const plugins = useMemo(() => reducedMotion ? [] : [autoplay], [autoplay, reducedMotion])
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: slides.length > 1 }, plugins)
   const [selectedIndex, setSelectedIndex] = useState(0)
+  const [instantSlideChange, setInstantSlideChange] = useState(false)
   const [autoplayPaused, setAutoplayPaused] = useState(reducedMotion)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const [trailerMovie, setTrailerMovie] = useState(null)
   const trailerTriggerRef = useRef(null)
   const trailerCloseRef = useRef(null)
+  const keyboardNavigationRef = useRef(false)
   const today = getLocalDateString(now)
   const dates = useMemo(() => getScreeningDates(now), [now])
   const nextShowings = useMemo(() => slides.map((movie) => getNextShowtime(dates, MOVIE_CONFIG[movie.id].showtimes, now)), [dates, now, slides])
@@ -174,7 +176,11 @@ export function HeroCarousel({ movies, onSelect, now }) {
 
   useEffect(() => {
     if (!emblaApi) return undefined
-    const updateSelected = () => setSelectedIndex(emblaApi.selectedScrollSnap())
+    const updateSelected = () => {
+      setSelectedIndex(emblaApi.selectedScrollSnap())
+      setInstantSlideChange(keyboardNavigationRef.current)
+      keyboardNavigationRef.current = false
+    }
     updateSelected()
     emblaApi.on('select', updateSelected)
     return () => emblaApi.off('select', updateSelected)
@@ -236,24 +242,28 @@ export function HeroCarousel({ movies, onSelect, now }) {
   }
   const onKeyDown = (event) => {
     if (event.key === 'ArrowLeft') {
+      if (!emblaApi) return
       event.preventDefault()
-      emblaApi?.scrollPrev()
+      keyboardNavigationRef.current = true
+      emblaApi.scrollPrev(true)
     } else if (event.key === 'ArrowRight') {
+      if (!emblaApi) return
       event.preventDefault()
-      emblaApi?.scrollNext()
+      keyboardNavigationRef.current = true
+      emblaApi.scrollNext(true)
     }
   }
 
   return <ClayCard as="section" tabIndex={0} aria-label="Featured movies" aria-roledescription="carousel" className="hero-spotlight relative mb-9 overflow-hidden p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cinema-accent" onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} onFocusCapture={onFocusCapture} onBlurCapture={onBlurCapture} onKeyDown={onKeyDown}>
     <div ref={emblaRef} className="overflow-hidden">
       <div className="flex">
-        {slides.map((movie, index) => <CarouselSlide key={movie.id} movie={movie} index={index} activeIndex={selectedIndex} length={slides.length} nextShowing={nextShowings[index]} today={today} onSelect={onSelect} onWatchTrailer={openTrailer} trailerTriggerRef={trailerTriggerRef} />)}
+        {slides.map((movie, index) => <CarouselSlide key={movie.id} movie={movie} index={index} activeIndex={selectedIndex} instantSlideChange={instantSlideChange} length={slides.length} nextShowing={nextShowings[index]} today={today} onSelect={onSelect} onWatchTrailer={openTrailer} trailerTriggerRef={trailerTriggerRef} />)}
       </div>
     </div>
     <div className="flex items-center justify-between gap-4 border-t border-cinema-border bg-cinema-background/90 px-4 py-3 sm:px-6">
       <div className="flex items-center gap-2" aria-label="Choose featured movie">
         {slides.map((movie, index) => <button key={movie.id} type="button" aria-label={`Go to slide ${index + 1}`} aria-current={index === selectedIndex ? 'true' : undefined} onClick={() => emblaApi?.scrollTo(index)} className="flex h-8 w-8 items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinema-accent">
-          <m.span animate={{ scaleX: index === selectedIndex ? 1.8 : 1 }} transition={{ duration: MOTION_DURATION.standard, ease: EASE_OUT }} className={`block h-2 w-3 rounded-full ${index === selectedIndex ? 'bg-cinema-accent' : 'bg-neutral-500'}`} />
+          <span className={`block h-2 w-3 rounded-full ${index === selectedIndex ? 'bg-cinema-accent' : 'bg-neutral-500'}`} />
         </button>)}
       </div>
       <p className="sr-only" aria-live="polite">{reducedMotion ? 'Carousel autoplay disabled by reduced motion preference.' : autoplayPaused ? 'Carousel autoplay paused.' : ''}</p>

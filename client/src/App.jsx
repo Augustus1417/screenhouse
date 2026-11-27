@@ -235,16 +235,14 @@ function HomePage() {
         {filtered.length ? (
           <div className={`grid items-start gap-6 ${adGridColumns}`}>
             {!failedAds.left && <SideBanner side="left" ad={AD_CONFIG.left} onError={hideFailedAd} />}
-            <m.div layout className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-x-6 gap-y-8">
-              <AnimatePresence mode="popLayout">
-                {filtered.map((movie, index) => {
-                  const details = scheduleByMovieId.get(movie.id)
-                  return <m.div key={movie.id} layout initial={{ opacity: 0, y: gridEntered ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: gridEntered ? MOTION_DURATION.quick : MOTION_DURATION.standard, delay: gridEntered ? 0 : Math.min(index, 11) * 0.035, ease: EASE_OUT }} onAnimationComplete={index === Math.min(filtered.length - 1, 11) ? () => setGridEntered(true) : undefined}>
-                    <MovieCard {...details} onSelect={selectMovie} today={today} />
-                  </m.div>
-                })}
-              </AnimatePresence>
-            </m.div>
+            <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-x-6 gap-y-8">
+              {filtered.map((movie, index) => {
+                const details = scheduleByMovieId.get(movie.id)
+                return <m.div key={movie.id} initial={gridEntered ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: gridEntered ? 0 : MOTION_DURATION.standard, delay: gridEntered ? 0 : Math.min(index, 11) * 0.035, ease: EASE_OUT }} onAnimationComplete={!gridEntered && index === Math.min(filtered.length - 1, 11) ? () => setGridEntered(true) : undefined}>
+                  <MovieCard {...details} onSelect={selectMovie} today={today} />
+                </m.div>
+              })}
+            </div>
             {!failedAds.right && <SideBanner side="right" ad={AD_CONFIG.right} onError={hideFailedAd} />}
           </div>
         ) : (
@@ -567,7 +565,7 @@ function SeatPage() {
             const isOccupied = occupied.has(seat)
             const isSelected = booking.seats.includes(seat)
             return <span key={seat} className={column === 7 ? 'ml-3 flex' : 'flex'}>
-              <m.button type="button" disabled={isOccupied} onClick={() => toggleSeat(seat)} whileTap={isOccupied ? undefined : { scale: 0.92 }} transition={{ type: 'spring', stiffness: 520, damping: 26 }} aria-pressed={isSelected} aria-label={`Row ${row} seat ${column}, ${isOccupied ? 'occupied' : isSelected ? 'selected' : 'available'}`} className={`flex h-10 w-10 items-center justify-center rounded-xl border p-0 text-xs font-medium tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinema-accent ${isOccupied ? 'cursor-not-allowed border-neutral-800 bg-neutral-800 text-neutral-400 shadow-none' : isSelected ? 'border-cinema-accent bg-cinema-accent text-neutral-950 shadow-clay-pressed' : 'border-neutral-600 bg-cinema-raised text-neutral-100 shadow-clay-sm hover-border-strong'} active:scale-100`}>{isOccupied ? <X className="m-0 block h-4 w-4 shrink-0 leading-none" aria-hidden="true" /> : isSelected ? <Check className="m-0 block h-4 w-4 shrink-0 leading-none" aria-hidden="true" /> : column}</m.button>
+              <m.button type="button" disabled={isOccupied} onClick={() => toggleSeat(seat)} animate={{ scale: isSelected ? 1.02 : 1 }} whileTap={isOccupied ? undefined : { scale: 0.95 }} transition={{ type: 'spring', stiffness: 150, damping: 20 }} aria-pressed={isSelected} aria-label={`Row ${row} seat ${column}, ${isOccupied ? 'occupied' : isSelected ? 'selected' : 'available'}`} className={`flex h-10 w-10 items-center justify-center rounded-xl border p-0 text-xs font-medium tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinema-accent ${isOccupied ? 'cursor-not-allowed border-neutral-800 bg-neutral-800 text-neutral-400 shadow-none' : isSelected ? 'border-cinema-accent bg-cinema-accent text-neutral-950 shadow-clay-pressed' : 'border-neutral-600 bg-cinema-raised text-neutral-100 shadow-clay-sm hover-border-strong'} active:scale-100`}>{isOccupied ? <X className="m-0 block h-4 w-4 shrink-0 leading-none" aria-hidden="true" /> : isSelected ? <Check className="m-0 block h-4 w-4 shrink-0 leading-none" aria-hidden="true" /> : column}</m.button>
             </span>
           })}
         </div>)}
@@ -703,7 +701,7 @@ function TicketStub({ booking, movie, config }) {
     <div className="relative flex flex-col items-center justify-center border-t border-dashed border-neutral-600 p-6 md:border-l md:border-t-0">
       <span aria-hidden="true" className="absolute -top-3 left-1/2 h-6 w-6 -translate-x-1/2 rounded-full bg-cinema-background md:hidden" />
       <span aria-hidden="true" className="absolute -left-3 top-1/2 hidden h-6 w-6 -translate-y-1/2 rounded-full bg-cinema-background md:block" />
-      <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: MOTION_DURATION.standard, delay: 0.12 }} className="rounded-2xl bg-white p-3"><QRCodeSVG value={booking.reference} size={144} level="M" aria-label={`QR code for booking ${booking.reference}`} /></m.div>
+      <m.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: MOTION_DURATION.standard, ease: EASE_OUT, delay: 0.12 }} className="rounded-2xl bg-white p-3"><QRCodeSVG value={booking.reference} size={144} level="M" aria-label={`QR code for booking ${booking.reference}`} /></m.div>
       <p className="mt-3 text-xs text-neutral-400">Scan at the cinema</p>
     </div>
   </ClayCard>
