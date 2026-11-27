@@ -1,0 +1,74 @@
+[
+  {
+    "id": 1,
+    "title": "Hexed",
+    "genre": "Fantasy",
+    "imgCover": "/movie-covers/Hexed.jpg"
+  },
+  {
+    "id": 2,
+    "title": "Look Back (2026)",
+    "genre": "Drama",
+    "imgCover": "/movie-covers/Look Back.jpeg"
+  },
+  {
+    "id": 3,
+    "title": "Remember (2026)",
+    "genre": "Thriller",
+    "imgCover": "/movie-covers/Remember.jpg"
+  },
+  {
+    "id": 4,
+    "title": "Status: Rejected",
+    "genre": "Romance",
+    "imgCover": "/movie-covers/Status Rejected.jpeg"
+  },
+  {
+    "id": 5,
+    "title": "The Hunger Games: Sunrise on the Reaping",
+    "genre": "Sci-Fi",
+    "imgCover": "/movie-covers/The Hunger Games Sunrise on the Reaping.jpg"
+  },
+  {
+    "id": 6,
+    "title": "Focker In-Law",
+    "genre": "Comedy",
+    "imgCover": "/movie-covers/Focker In-Law.avif"
+  },
+  {
+    "id": 7,
+    "title": "Laya",
+    "genre": "Drama",
+    "imgCover": "/movie-covers/Laya.jpeg"
+  },
+  {
+    "id": 8,
+    "title": "Victorian Psycho",
+    "genre": "Horror",
+    "imgCover": "/movie-covers/Victorian Psycho.jpeg"
+  },
+  {
+    "id": 9,
+    "title": "The Further Mis-Adventures of Cliff Booth",
+    "genre": "Action",
+    "imgCover": "/movie-covers/The Further Mis-Advetures of Cliff Booth.jpg"
+  },
+  {
+    "id": 10,
+    "title": "You Can See Everything",
+    "genre": "Drama",
+    "imgCover": "/movie-covers/You Can See Everything.jpg"
+  },
+  {
+    "id": 11,
+    "title": "Wildwood",
+    "genre": "Animation",
+    "imgCover": "/movie-covers/Wildwood.jpg"
+  },
+  {
+    "id": 12,
+    "title": "Godzilla Minus Zero",
+    "genre": "Sci-Fi",
+    "imgCover": "/movie-covers/Godzilla Minus Zero.jpg"
+  }
+]

@@ -1,0 +1,137 @@
+@import "tailwindcss";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+@import "@fontsource/oswald/400.css";
+@import "@fontsource/oswald/500.css";
+@config "../tailwind.config.js";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    font-family: Inter, sans-serif;
+    background: #101011;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  body {
+    min-width: 320px;
+    min-height: 100vh;
+    margin: 0;
+  }
+
+  #root {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .clay-card {
+    @apply rounded-3xl border border-cinema-border bg-cinema-surface shadow-clay;
+  }
+
+  .clay-raised {
+    @apply rounded-2xl border border-cinema-border bg-cinema-raised shadow-clay-sm;
+  }
+
+  .clay-inset {
+    @apply rounded-2xl border border-cinema-border bg-cinema-background shadow-clay-pressed;
+  }
+
+  button {
+    @apply shadow-clay-sm transition-transform duration-100 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinema-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cinema-background;
+  }
+}
+
+.hero-spotlight {
+  background-image: radial-gradient(ellipse at 18% 0%, rgba(231, 181, 74, 0.07), transparent 58%);
+}
+
+.side-ad-sticky {
+  position: sticky;
+  top: 89px;
+}
+
+@media (max-height: 699px) {
+  .side-ad-sticky {
+    position: static;
+    top: auto;
+  }
+}
+
+@media (hover: hover) {
+  .hover-lift:hover {
+    transform: translateY(-1px);
+  }
+
+  .hover-white:hover,
+  .movie-card:hover .group-hover-white {
+    @apply text-white;
+  }
+
+  .hover-surface:hover {
+    @apply bg-cinema-surface;
+  }
+
+  .hover-muted:hover {
+    @apply bg-neutral-800;
+  }
+
+  .hover-border:hover {
+    @apply border-neutral-500;
+  }
+
+  .hover-border-strong:hover {
+    @apply border-neutral-300;
+  }
+
+  .hover-underline:hover {
+    text-decoration: underline;
+  }
+
+  .movie-poster {
+    transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .movie-card:hover .movie-poster {
+    transform: translateY(-4px);
+    box-shadow: 10px 10px 22px rgba(0, 0, 0, 0.55), -6px -6px 16px rgba(255, 255, 255, 0.035), inset 2px 2px 4px rgba(255, 255, 255, 0.07), inset -3px -3px 6px rgba(0, 0, 0, 0.4);
+  }
+}
+
+[data-vaul-drawer] {
+  transition-duration: 240ms !important;
+  transition-timing-function: var(--drawer-ease, cubic-bezier(0.32, 0.72, 0, 1)) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
