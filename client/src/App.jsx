@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, Clapperboard, Film, LoaderCircle, Menu, Search, Ticket, X } from 'lucide-react'
+import { ArrowLeft, Check, Clapperboard, Film, LoaderCircle, Menu, Search, Ticket, X } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { AnimatePresence, LazyMotion, MotionConfig, m, useMotionValue, useSpring, useTransform } from 'motion/react'
 import { Drawer } from 'vaul'
@@ -13,7 +13,8 @@ import { Poster } from './components/Poster'
 import movies from './data/movies.json'
 import { AD_CONFIG } from './data/adConfig'
 import { MOVIE_CONFIG, getScreeningDates } from './data/movieConfig'
-import { ALL_GENRES, BOOKING_STEPS, EMAIL_STATUS, ROUTES, SEAT_COLUMNS, SEAT_ROWS, STORAGE_KEYS } from './data/constants'
+import { getTrailerId } from './data/trailerConfig'
+import { ALL_GENRES, BOOKING_STEPS, EMAIL_STATUS, LOW_SEAT_AVAILABILITY_RATIO, ROUTES, SEAT_COLUMNS, SEAT_ROWS, STORAGE_KEYS } from './data/constants'
 import { BookingProvider } from './state/BookingContext'
 import { useBooking } from './state/useBooking'
 import { useNow } from './state/useNow'
@@ -25,6 +26,34 @@ import { isEmailConfigured, sendBookingEmail } from './services/emailService'
 const money = (amount) => `₱${amount.toLocaleString('en-PH')}`
 const dateLabel = formatDateLabel
 const HeroCarousel = lazy(() => import('./components/HeroCarousel').then((module) => ({ default: module.HeroCarousel })))
+const TrailerPlayer = lazy(() => import('./components/TrailerPlayer').then((module) => ({ default: module.TrailerPlayer })))
+
+function canAutoplayTrailer() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
+  const connection = navigator.connection
+  return !connection?.saveData
+    && !['slow-2g', '2g'].includes(connection?.effectiveType)
+    && !(connection?.rtt >= 1000)
+    && !(connection?.downlink > 0 && connection.downlink < 0.5)
+}
+
+function useTrailerAutoplayAllowed() {
+  const [allowed, setAllowed] = useState(canAutoplayTrailer)
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const connection = navigator.connection
+    const update = () => setAllowed(canAutoplayTrailer())
+    mediaQuery.addEventListener('change', update)
+    connection?.addEventListener?.('change', update)
+    return () => {
+      mediaQuery.removeEventListener('change', update)
+      connection?.removeEventListener?.('change', update)
+    }
+  }, [])
+
+  return allowed
+}
 
 function Header() {
   const location = useLocation()
@@ -258,18 +287,32 @@ function NotFoundPage() {
   </main>
 }
 
-function Progress({ active }) {
+function Progress({ active, movie }) {
+  const navigate = useNavigate()
+  const routes = [
+    ROUTES.home,
+    ROUTES.schedule(movie?.id),
+    ROUTES.seats(movie?.id),
+    ROUTES.details,
+    ROUTES.confirmation,
+  ]
+
   return (
-    <nav aria-label="Booking progress" className="mx-auto mb-8 max-w-4xl">
-      <div className="mb-5 h-2 overflow-hidden rounded-xl bg-cinema-raised shadow-clay-pressed"><m.div className="h-full origin-left rounded-xl bg-cinema-accent" initial={false} animate={{ scaleX: (active - 1) / (BOOKING_STEPS.length - 1) }} transition={{ duration: MOTION_DURATION.standard, ease: EASE_OUT }} /></div>
-      <ol className="grid grid-cols-4 gap-2 sm:grid-cols-5">
+    <nav aria-label="Booking progress" className="col-span-full mb-2 w-full">
+      <div className="mb-4 h-2 w-full overflow-hidden rounded-xl bg-cinema-raised shadow-clay-pressed"><m.div className="h-full origin-left rounded-xl bg-cinema-accent" initial={false} animate={{ scaleX: (active - 1) / (BOOKING_STEPS.length - 1) }} transition={{ duration: MOTION_DURATION.standard, ease: EASE_OUT }} /></div>
+      <ol className="grid w-full grid-cols-5">
         {BOOKING_STEPS.map((step, index) => {
           const number = index + 1
           const complete = number < active
           const current = number === active
-          return <m.li layout key={step} transition={{ duration: MOTION_DURATION.standard, ease: EASE_OUT }} aria-current={current ? 'step' : undefined} className={`flex items-center gap-2 border-b-2 pb-2 text-xs sm:text-sm ${current ? 'border-cinema-accent text-white' : complete ? 'border-cinema-accent text-neutral-300' : 'border-cinema-border text-neutral-400'}`}>
+          const contents = <>
             <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-xl text-xs shadow-clay-sm ${complete || current ? 'bg-cinema-accent text-neutral-950 shadow-clay-pressed' : 'bg-cinema-raised text-neutral-200'}`}>{complete ? <Check size={14} aria-hidden="true" /> : number}</span>
-            <span className={index === 0 ? 'hidden sm:inline' : ''}>{step}</span>
+            <span>{step}</span>
+          </>
+          return <m.li layout key={step} transition={{ duration: MOTION_DURATION.standard, ease: EASE_OUT }} aria-current={current ? 'step' : undefined} className={`min-w-0 border-b-2 text-xs sm:text-sm ${current ? 'border-cinema-accent text-white' : complete ? 'border-cinema-accent text-neutral-300' : 'border-cinema-border text-neutral-400'}`}>
+            {complete
+              ? <button type="button" onClick={() => navigate(routes[index])} aria-label={`Go back to ${step}`} className="flex min-h-14 w-full flex-col items-center justify-center gap-1 px-1 text-center focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinema-accent">{contents}</button>
+              : <div className="flex min-h-14 w-full flex-col items-center justify-center gap-1 px-1 text-center">{contents}</div>}
           </m.li>
         })}
       </ol>
@@ -277,17 +320,17 @@ function Progress({ active }) {
   )
 }
 
-function FlowLayout({ active, children }) {
+function BookingLayout({ active, children, continueAction }) {
   const { booking } = useBooking()
   const movie = movies.find((item) => item.id === booking.movieId)
   return (
     <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 pb-24 pt-8 sm:px-8 sm:pt-10 lg:px-12 xl:px-16">
-      <Progress active={active} />
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px] xl:gap-12">
-        <div className="min-w-0">{children}</div>
-        {movie && <aside className="sticky top-6 hidden lg:block"><YourBookingPanel booking={booking} movie={movie} /></aside>}
+      <div className="grid w-full grid-cols-1 items-start gap-x-6 gap-y-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <Progress active={active} movie={movie} />
+        <div className="w-full min-w-0">{children}</div>
+        {movie && <aside className="sticky top-20 hidden w-full lg:block"><YourBookingPanel booking={booking} movie={movie} continueAction={continueAction} /></aside>}
       </div>
-      {movie && <MobileBookingDrawer booking={booking} movie={movie} />}
+      {movie && <MobileBookingDrawer booking={booking} movie={movie} continueAction={continueAction} />}
     </main>
   )
 }
@@ -300,7 +343,7 @@ function AnimatedPrice({ amount, className = '' }) {
   return <m.span className={`inline-block min-w-28 text-right tabular-nums ${className}`}>{displayPrice}</m.span>
 }
 
-function YourBookingPanel({ booking, movie }) {
+function YourBookingPanel({ booking, movie, continueAction }) {
   const config = MOVIE_CONFIG[movie.id]
   const total = booking.seats.length * config.price
   return <ClayCard aria-label="Your booking" className="p-5">
@@ -316,17 +359,25 @@ function YourBookingPanel({ booking, movie }) {
       <SummaryRow label="Tickets" value={String(booking.seats.length)} />
     </dl>
     <div className="mt-4 flex justify-between border-t border-cinema-border pt-4 font-semibold"><span>Total</span><AnimatedPrice amount={total} className="text-cinema-accent" /></div>
+    {continueAction && <>
+      <ClayButton disabled={continueAction.disabled} onClick={continueAction.onContinue} className="mt-5 w-full disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:text-neutral-300">Continue</ClayButton>
+      <p className="mt-2 text-center text-xs text-neutral-300">{continueAction.helper}</p>
+    </>}
   </ClayCard>
 }
 
-function MobileBookingDrawer({ booking, movie }) {
+function MobileBookingDrawer({ booking, movie, continueAction }) {
   const total = booking.seats.length * MOVIE_CONFIG[movie.id].price
   return <Drawer.Root>
     <div className="fixed inset-x-0 bottom-0 z-30 border-t border-cinema-border bg-cinema-raised p-3 shadow-clay lg:hidden">
-      <Drawer.Trigger className="flex min-h-12 w-full items-center justify-between rounded-2xl border border-cinema-border px-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinema-accent">
-        <span><span className="block text-xs text-neutral-300">Your booking · {booking.seats.length} {booking.seats.length === 1 ? 'seat' : 'seats'}</span><AnimatedPrice amount={total} className="text-left font-semibold text-cinema-accent" /></span>
-        <span className="text-sm font-semibold text-neutral-100">View summary</span>
-      </Drawer.Trigger>
+      <div className={`grid items-center gap-x-3 ${continueAction ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1'}`}>
+        <Drawer.Trigger className="flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-2xl border border-cinema-border px-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinema-accent">
+          <span className="min-w-0"><span className="block truncate text-xs text-neutral-300">Your booking · {booking.seats.length} {booking.seats.length === 1 ? 'seat' : 'seats'}</span><AnimatedPrice amount={total} className="text-left font-semibold text-cinema-accent" /></span>
+          <span className="shrink-0 text-xs font-semibold text-neutral-100">View summary</span>
+        </Drawer.Trigger>
+        {continueAction && <ClayButton disabled={continueAction.disabled} onClick={continueAction.onContinue} className="min-h-11 px-4 text-sm disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:text-neutral-300">Continue</ClayButton>}
+        {continueAction && <p className="col-span-full mt-1 text-center text-xs text-neutral-300">{continueAction.helper}</p>}
+      </div>
     </div>
     <Drawer.Portal>
       <Drawer.Overlay className="fixed inset-0 z-40 bg-black/70 lg:hidden" />
@@ -349,6 +400,9 @@ function SchedulePage() {
   const today = getLocalDateString(now)
   const config = movie ? MOVIE_CONFIG[movie.id] : undefined
   const movieIdValue = movie?.id
+  const trailerId = getTrailerId(movie?.id)
+  const autoplayTrailer = useTrailerAutoplayAllowed()
+  const savedBookings = readSavedBookings()
   const pickedDate = booking.date
   const pickedTime = booking.time
   const noMoreShowingsToday = config ? config.showtimes.every((time) => isShowtimePassed(today, time, now)) : false
@@ -379,48 +433,87 @@ function SchedulePage() {
     }
     navigate(ROUTES.seats(movie.id))
   }
-  return <FlowLayout active={2}>
-    <div className="relative isolate mb-6 overflow-hidden rounded-3xl border border-cinema-border shadow-clay">
-      <div aria-hidden="true" className="absolute -inset-4 scale-105 bg-cover bg-center opacity-30 blur-2xl" style={{ backgroundImage: `url("${movie.imgCover}")` }} />
-      <div aria-hidden="true" className="absolute inset-0 bg-cinema-background/75" />
-      <div className="relative flex items-center gap-3 p-4 sm:p-5">
-      <button onClick={() => navigate(ROUTES.home)} aria-label="Back to movies" className="flex h-10 w-10 items-center justify-center rounded-2xl border border-cinema-border text-neutral-300 hover-surface focus-visible:outline-2 focus-visible:outline-cinema-accent"><ArrowLeft size={18} /></button>
-      <div><h1 className="font-display text-3xl text-white">Choose a showtime</h1><p className="mt-1 text-sm text-neutral-400">Select a date and time for {movie.title}.</p></div>
+  const schedulePassed = Boolean(pickedDate && pickedTime && isShowtimePassed(pickedDate, pickedTime, now))
+  const canContinue = Boolean(pickedDate && pickedTime && !schedulePassed)
+  const continueHelper = schedulePassed
+    ? 'That showtime has passed. Choose another time.'
+    : !pickedDate
+      ? 'Choose a date to continue.'
+      : !pickedTime
+        ? 'Choose a time to continue.'
+        : 'Your showtime is selected.'
+  const continueAction = { disabled: !canContinue, helper: continueHelper, onContinue: next }
+  const selectedStyle = 'border-cinema-accent bg-cinema-accent text-neutral-950 shadow-clay-pressed'
+  const unselectedStyle = 'border-cinema-border bg-cinema-raised text-neutral-100 shadow-clay-sm hover-border'
+
+  return <BookingLayout active={2} continueAction={continueAction}>
+    <div className="mb-5 flex w-full items-center gap-3">
+      <button onClick={() => navigate(ROUTES.home)} aria-label="Back to movies" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-cinema-border text-neutral-300 hover-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinema-accent"><ArrowLeft size={18} aria-hidden="true" /></button>
+      <div className="min-w-0">
+        <h1 className="font-display text-2xl text-white sm:text-3xl">Choose a showtime</h1>
+        <p className="truncate text-sm text-neutral-300">Select a date and time for {movie.title}.</p>
       </div>
     </div>
-    <ClayCard className="mt-6 flex gap-4 p-3 sm:p-4">
-      <Poster movie={movie} className="w-24 shrink-0 border border-cinema-border sm:w-28" />
-      <div className="py-1">
-        <h2 className="font-display text-xl text-white">{movie.title}</h2>
-        <p className="mt-1 text-sm text-neutral-400">{movie.genre} <span aria-hidden="true">·</span> {config.duration} min</p>
-        <p className="mt-3 text-sm leading-6 text-neutral-300">{config.description}</p>
-        <p className="mt-3 tabular-nums text-sm font-semibold text-cinema-accent">{money(config.price)} per ticket</p>
+
+    <ClayCard className="relative isolate mb-7 w-full overflow-hidden p-0">
+      <div aria-hidden="true" className="absolute inset-0 scale-105 bg-cover bg-center opacity-20 blur-2xl" style={{ backgroundImage: `url("${movie.imgCover}")` }} />
+      <div aria-hidden="true" className="absolute inset-0 bg-cinema-background/85" />
+      <div className={`relative grid w-full items-start gap-5 p-4 sm:p-6 ${trailerId ? 'lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]' : ''}`}>
+        {trailerId && <div className="w-full">
+          <Suspense fallback={<div aria-hidden="true" className="aspect-video w-full rounded-2xl border border-cinema-border bg-cinema-surface shadow-clay-sm" />}>
+            <TrailerPlayer movie={movie} trailerId={trailerId} autoplay={autoplayTrailer} />
+          </Suspense>
+        </div>}
+        <div className="w-full min-w-0">
+          <h2 className="font-display text-2xl leading-tight text-white sm:text-3xl">{movie.title}</h2>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-neutral-200">
+            <span className="rounded-xl border border-cinema-border bg-cinema-raised px-3 py-1 text-xs">{movie.genre}</span>
+            <span>{config.duration} min</span>
+          </div>
+          <p className="mt-4 tabular-nums text-lg font-semibold text-cinema-accent">{money(config.price)} <span className="text-sm font-normal text-neutral-200">per ticket</span></p>
+          <p className="mt-3 text-sm leading-6 text-neutral-200">{config.description}</p>
+        </div>
       </div>
     </ClayCard>
-    <section className="mt-8">
-      <h2 className="mb-3 text-sm font-semibold text-neutral-200">Screening date</h2>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {dates.map((date) => <button key={date} onClick={() => dispatch({ type: 'setDate', date })} aria-pressed={pickedDate === date} className={`min-h-14 rounded-xl border px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinema-accent ${pickedDate === date ? 'border-cinema-accent bg-cinema-accent text-neutral-950 shadow-clay-pressed' : 'border-cinema-border bg-cinema-raised text-neutral-100 shadow-clay-sm hover-border'}`}><span className="flex items-center justify-between gap-2 font-semibold">{dateLabel(date)}{pickedDate === date && <Check size={14} aria-hidden="true" />}</span><span className={`text-xs ${pickedDate === date ? 'text-neutral-800' : 'text-neutral-300'}`}>{date === dates[0] ? 'Today' : ''}</span></button>)}
+
+    <section className="w-full [contain:paint]">
+      <h2 className="mb-3 text-sm font-semibold text-neutral-100">Screening date</h2>
+      <div className="flex w-full min-w-0 snap-x snap-mandatory gap-2 overflow-x-auto pb-2">
+        {dates.map((date) => {
+          const dateValue = new Date(`${date}T12:00:00`)
+          const weekday = dateValue.toLocaleDateString('en-PH', { weekday: 'short' })
+          const dayNumber = dateValue.getDate()
+          const selected = pickedDate === date
+          const isToday = date === today
+          return <button key={date} type="button" onClick={() => dispatch({ type: 'setDate', date })} aria-pressed={selected} className={`flex min-h-20 min-w-20 snap-start flex-col items-center justify-center rounded-xl border px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinema-accent ${selected ? selectedStyle : unselectedStyle}`}>
+            <span className="text-xs font-medium">{weekday}</span>
+            <span className="text-lg font-semibold tabular-nums">{dayNumber}</span>
+            {isToday && <span className={`text-[10px] font-semibold ${selected ? 'text-neutral-800' : 'text-neutral-300'}`}>Today</span>}
+            <span className="sr-only">{selected ? 'Selected' : ''}</span>
+          </button>
+        })}
       </div>
     </section>
-    <section className="mt-7">
-      <h2 className="mb-3 text-sm font-semibold text-neutral-200">Available times</h2>
-      {noMoreShowingsToday && <p className="mb-3 rounded-2xl border border-cinema-border bg-cinema-raised px-4 py-3 text-sm text-neutral-200">No more showings today. Try another date.</p>}
-      {!pickedDate ? <p className="rounded-2xl border border-dashed border-cinema-border px-4 py-5 text-sm text-neutral-400">Choose a date to see showtimes.</p> :
-        <div className="flex flex-wrap gap-2">{config.showtimes.map((time) => {
-          const passed = isShowtimePassed(pickedDate, time, now)
-          return <button key={time} disabled={passed} aria-disabled={passed} tabIndex={passed ? -1 : undefined} onClick={() => dispatch({ type: 'setTime', time })} aria-pressed={!passed && pickedTime === time} className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-sm font-medium tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinema-accent ${passed ? 'cursor-not-allowed border-neutral-800 bg-neutral-800 text-neutral-400 shadow-none' : pickedTime === time ? 'border-cinema-accent bg-cinema-accent text-neutral-950 shadow-clay-pressed' : 'border-cinema-border bg-cinema-raised text-neutral-100 shadow-clay-sm hover-border'}`}>
-            <span>{time}</span>
-            {passed && <span className="text-xs">Passed</span>}
-            {!passed && pickedTime === time && <Check className="block h-4 w-4 shrink-0" aria-hidden="true" />}
-          </button>
-        })}</div>}
+
+    <section className="mt-6 w-full">
+      <h2 className="mb-3 text-sm font-semibold text-neutral-100">Screening time</h2>
+      {noMoreShowingsToday && pickedDate === today && <p className="mb-3 rounded-2xl border border-cinema-border bg-cinema-raised px-4 py-3 text-sm text-neutral-200">No more showings today. Try another date.</p>}
+      {!pickedDate
+        ? <p className="rounded-2xl border border-dashed border-cinema-border px-4 py-5 text-sm text-neutral-300">Choose a date to see showtimes.</p>
+        : <div className="grid w-full grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-2">
+          {config.showtimes.map((time) => {
+            const passed = isShowtimePassed(pickedDate, time, now)
+            const occupied = getOccupiedSeats(movie.id, pickedDate, time, savedBookings)
+            const fewSeats = (TOTAL_SEATS - occupied.size) / TOTAL_SEATS < LOW_SEAT_AVAILABILITY_RATIO
+            const selected = !passed && pickedTime === time
+            return <button key={time} type="button" disabled={passed} onClick={() => dispatch({ type: 'setTime', time })} aria-pressed={selected} className={`flex min-h-14 flex-col items-center justify-center rounded-xl border px-3 py-2 text-sm font-medium tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinema-accent ${passed ? 'cursor-not-allowed border-neutral-800 bg-neutral-800 text-neutral-400 shadow-none' : selected ? selectedStyle : unselectedStyle}`}>
+              <span className="flex items-center gap-2">{time}{selected && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}</span>
+              {passed ? <span className="text-xs">Passed</span> : fewSeats && <span className={`text-xs ${selected ? 'text-neutral-800' : 'text-neutral-300'}`}>Few seats</span>}
+            </button>
+          })}
+        </div>}
     </section>
-    <div className="mt-9 flex items-center justify-between border-t border-cinema-border pt-5">
-      <p className="text-sm text-neutral-300">Ticket price <strong className="ml-1 tabular-nums text-cinema-accent">{money(config.price)}</strong></p>
-      <ClayButton disabled={!pickedDate || !pickedTime || isShowtimePassed(pickedDate, pickedTime, now)} onClick={next} icon={<ArrowRight className="h-4 w-4 shrink-0" />} className="px-5 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:text-neutral-300">Choose seats</ClayButton>
-    </div>
-  </FlowLayout>
+  </BookingLayout>
 }
 
 function SeatPage() {
@@ -445,12 +538,23 @@ function SeatPage() {
   if (showtimePassed) return null
   const occupied = getOccupiedSeats(movie.id, booking.date, booking.time, pastBookings)
   const toggleSeat = (seat) => dispatch({ type: 'toggleSeat', seat, occupied: occupied.has(seat) })
-  const total = booking.seats.length * MOVIE_CONFIG[movie.id].price
-  return <FlowLayout active={3}>
+  const continueAction = {
+    disabled: booking.seats.length === 0,
+    helper: booking.seats.length ? 'Continue to your details.' : 'Select at least one seat to continue.',
+    onContinue: () => {
+      if (isShowtimePassed(booking.date, booking.time, new Date())) {
+        toast.error('That showing has already started. Please pick another time.')
+        navigate(ROUTES.schedule(movie.id))
+        return
+      }
+      navigate(ROUTES.details)
+    },
+  }
+  return <BookingLayout active={3} continueAction={continueAction}>
     <ClayButton variant="secondary" onClick={() => navigate(ROUTES.schedule(movie.id))} icon={<ArrowLeft className="h-4 w-4 shrink-0" />} className="mb-4 min-h-10 px-3 text-sm">Back to showtime</ClayButton>
     <h1 className="font-display text-3xl text-white">Choose your seats</h1>
     <p className="mt-1 text-sm text-neutral-400">{dateLabel(booking.date)} <span aria-hidden="true">·</span> {booking.time}</p>
-    <ClayCard className="mt-7 p-4 sm:p-7">
+    <ClayCard className="mt-7 w-full p-4 sm:p-7">
       <div className="mx-auto mb-8 max-w-lg rounded-t-3xl border-t-4 border-neutral-500 pt-2 text-center text-xs uppercase tracking-[0.28em] text-neutral-300 shadow-[0_18px_32px_-24px_rgba(231,181,74,0.9)]">Screen</div>
       <div className="max-w-full overflow-x-auto pb-2" role="region" aria-label="Cinema seating map" tabIndex={0}>
       <div className="mx-auto w-fit space-y-2" aria-label="Cinema seating layout">
@@ -473,18 +577,7 @@ function SeatPage() {
         <span className="flex items-center gap-2"><i className="flex h-4 w-4 items-center justify-center rounded-xl bg-neutral-800 text-neutral-300"><X size={12} aria-hidden="true" /></i>Occupied</span>
       </div>
     </ClayCard>
-    <div className="sticky bottom-0 mt-5 flex items-center justify-between gap-3 border-t border-cinema-border bg-cinema-background py-4">
-      <div aria-live="polite"><p className="text-sm font-semibold text-white">{booking.seats.length} {booking.seats.length === 1 ? 'seat' : 'seats'} selected</p><p className="tabular-nums text-sm text-cinema-accent">{money(total)}</p></div>
-      <ClayButton disabled={!booking.seats.length} onClick={() => {
-        if (isShowtimePassed(booking.date, booking.time, new Date())) {
-          toast.error('That showing has already started. Please pick another time.')
-          navigate(ROUTES.schedule(movie.id))
-          return
-        }
-        navigate(ROUTES.details)
-      }} icon={<ArrowRight className="h-4 w-4 shrink-0" />} className="px-5 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:text-neutral-300">Continue</ClayButton>
-    </div>
-  </FlowLayout>
+  </BookingLayout>
 }
 
 function readSavedBookings() {
@@ -497,12 +590,13 @@ function readSavedBookings() {
 }
 
 function SummaryRow({ label, value }) {
-  return <div className="flex justify-between gap-4"><dt className="text-neutral-400">{label}</dt><dd className="text-right text-neutral-100">{value}</dd></div>
+  return <div className="flex justify-between gap-4"><dt className="text-neutral-400">{label}</dt><m.dd key={value} initial={{ opacity: 0.6 }} animate={{ opacity: 1 }} transition={{ duration: 0.15, ease: EASE_OUT }} className="text-right text-neutral-100">{value}</m.dd></div>
 }
 
 function CustomerPage() {
   const { booking, dispatch } = useBooking()
   const navigate = useNavigate()
+  const formRef = useRef(null)
   const movie = movies.find((item) => item.id === booking.movieId)
   const [errors, setErrors] = useState({})
   const [storageError, setStorageError] = useState(false)
@@ -521,12 +615,23 @@ function CustomerPage() {
     setErrors(nextErrors)
     if (!Object.keys(nextErrors).length) setShowConfirm(true)
   }
-  return <FlowLayout active={4}>
+  const nameMissing = !booking.customer.name.trim()
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(booking.customer.email.trim())
+  const continueAction = {
+    disabled: nameMissing || !emailValid,
+    helper: nameMissing
+      ? 'Enter your name to continue.'
+      : !emailValid
+        ? 'Enter a valid email address to continue.'
+        : 'Continue to review your booking.',
+    onContinue: () => formRef.current?.requestSubmit(),
+  }
+  return <BookingLayout active={4} continueAction={continueAction}>
     <ClayButton variant="secondary" onClick={() => navigate(ROUTES.seats(movie.id))} icon={<ArrowLeft className="h-4 w-4 shrink-0" />} className="mb-4 min-h-10 px-3 text-sm">Back to seats</ClayButton>
     <h1 className="font-display text-3xl text-white">Your details</h1>
     <p className="mt-1 text-sm text-neutral-400">We’ll include these on your booking confirmation.</p>
-    <div className="mt-6">
-      <ClayCard as="form" onSubmit={submit} className="max-w-2xl space-y-4 p-5">
+    <div className="mt-6 w-full">
+      <ClayCard as="form" ref={formRef} onSubmit={submit} className="w-full space-y-4 p-5">
         <label className="block text-sm font-medium text-neutral-200">Full name
           <input value={booking.customer.name} onChange={(event) => update('name', event.target.value)} autoComplete="name" className={`mt-2 h-11 w-full rounded-2xl border bg-cinema-raised px-3 text-neutral-100 shadow-clay-pressed focus:outline-none focus:ring-2 ${errors.name ? 'border-neutral-500 focus:ring-neutral-400' : 'border-cinema-border focus:border-cinema-accent focus:ring-cinema-accent'}`} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'name-error' : undefined} />
           {errors.name && <span id="name-error" className="mt-1 block text-sm text-neutral-300">{errors.name}</span>}
@@ -535,7 +640,6 @@ function CustomerPage() {
           <input type="email" value={booking.customer.email} onChange={(event) => update('email', event.target.value)} autoComplete="email" className={`mt-2 h-11 w-full rounded-2xl border bg-cinema-raised px-3 text-neutral-100 shadow-clay-pressed focus:outline-none focus:ring-2 ${errors.email ? 'border-neutral-500 focus:ring-neutral-400' : 'border-cinema-border focus:border-cinema-accent focus:ring-cinema-accent'}`} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'email-error' : undefined} />
           {errors.email && <span id="email-error" className="mt-1 block text-sm text-neutral-300">{errors.email}</span>}
         </label>
-        <ClayButton type="submit" icon={<ArrowRight className="h-4 w-4 shrink-0" />} className="w-full px-4">Review booking</ClayButton>
       </ClayCard>
     </div>
     <AnimatePresence>{showConfirm && <ConfirmationModal key="confirm-booking" booking={booking} movie={movie} config={config} storageError={storageError} onClose={() => setShowConfirm(false)} onConfirm={() => {
@@ -565,7 +669,7 @@ function CustomerPage() {
       setShowConfirm(false)
       navigate(ROUTES.confirmation)
     }} />}</AnimatePresence>
-  </FlowLayout>
+  </BookingLayout>
 }
 
 function ConfirmationModal({ booking, movie, config, storageError, onClose, onConfirm }) {
@@ -661,11 +765,11 @@ function ConfirmationPage() {
     dispatch({ type: 'reset' })
     navigate(ROUTES.home)
   }
-  return <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-10 sm:px-8 lg:px-12 xl:px-16">
+  return <BookingLayout active={5}>
     <EmailDeliveryStatus status={booking.emailStatus} email={booking.customer.email} onRetry={deliverEmail} />
     <TicketStub booking={booking} movie={movie} config={config} />
-    <div className="mt-6 flex justify-center"><ClayButton icon={<ArrowLeft className="h-4 w-4 shrink-0" />} onClick={startOver}>Return to movies</ClayButton></div>
-  </main>
+    <div className="mt-6 flex w-full justify-start"><ClayButton icon={<ArrowLeft className="h-4 w-4 shrink-0" />} onClick={startOver}>Return to movies</ClayButton></div>
+  </BookingLayout>
 }
 
 function getRouteStep(pathname) {
@@ -680,8 +784,14 @@ function BookingRoutes() {
   const location = useLocation()
   const activeStep = getRouteStep(location.pathname)
   const [routeTransition, setRouteTransition] = useState({ pathname: location.pathname, step: activeStep, direction: 1 })
+  const previousPathname = useRef(location.pathname)
   useEffect(() => {
     document.title = getDocumentTitle(location.pathname)
+    if (previousPathname.current !== location.pathname) {
+      window.dispatchEvent(new Event('screenhouse:route-change'))
+      window.scrollTo(0, 0)
+      previousPathname.current = location.pathname
+    }
   }, [location.pathname])
   let direction = routeTransition.direction
   if (routeTransition.pathname !== location.pathname) {

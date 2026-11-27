@@ -13,7 +13,7 @@ export const MOVIE_CONFIG = Object.fromEntries(movies.map((movie) => {
   return [movie.id, {
     duration: 90 + seed % 51,
     price: 250 + (seed % 7) * 40,
-    description: `A ${movie.genre.toLowerCase()} film selected for the Screenhouse program.`,
+    description: movie.description,
     showtimes: SHOWTIMES,
   }]
 }))

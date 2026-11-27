@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Autoplay from 'embla-carousel-autoplay'
 import useEmblaCarousel from 'embla-carousel-react'
-import { ArrowLeft, ArrowRight } from 'lucide-react'
-import { AnimatePresence, m } from 'motion/react'
+import { ArrowLeft, ArrowRight, Play, X } from 'lucide-react'
+import { AnimatePresence, m, useIsPresent } from 'motion/react'
 import { ClayButton } from './ClayButton'
 import { ClayCard } from './ClayCard'
 import { Poster } from './Poster'
+import { TrailerPlayer } from './TrailerPlayer'
 import { CAROUSEL_CONFIG } from '../data/carouselConfig'
 import { MOVIE_CONFIG, getScreeningDates } from '../data/movieConfig'
 import { CAROUSEL_SLIDE_COUNT } from '../data/constants'
+import { getTrailerId } from '../data/trailerConfig'
 import { EASE_OUT, MOTION_DURATION } from '../motion'
 import { formatDateLabel, getLocalDateString, getNextShowtime } from '../utils/showtimes'
 
@@ -27,11 +30,12 @@ function usePrefersReducedMotion() {
   return reducedMotion
 }
 
-function CarouselSlide({ movie, index, activeIndex, length, nextShowing, today, onSelect }) {
+function CarouselSlide({ movie, index, activeIndex, length, nextShowing, today, onSelect, onWatchTrailer, trailerTriggerRef }) {
   const [backdropFailed, setBackdropFailed] = useState(false)
   const config = MOVIE_CONFIG[movie.id]
   const backdrop = CAROUSEL_CONFIG[movie.id]?.backdrop
   const useBackdrop = Boolean(backdrop && !backdropFailed)
+  const trailerId = getTrailerId(movie.id)
   const nextLabel = nextShowing
     ? `Next showing ${nextShowing.date === today ? nextShowing.time : `${formatDateLabel(nextShowing.date)} · ${nextShowing.time}`}`
     : 'No more showings today'
@@ -53,13 +57,85 @@ function CarouselSlide({ movie, index, activeIndex, length, nextShowing, today, 
           </div>
           <p className="mt-4 tabular-nums text-lg font-semibold text-cinema-accent">{`₱${config.price.toLocaleString('en-PH')}`} <span className="text-sm font-normal text-neutral-200">per ticket</span></p>
           <p className="mt-3 inline-flex rounded-xl border border-cinema-border bg-cinema-raised px-3 py-2 text-xs font-medium text-neutral-100">{nextLabel}</p>
-          <div className="mt-5">
+          <div className="mt-5 flex flex-wrap gap-3">
             <ClayButton onClick={() => onSelect(movie)}>Book Now</ClayButton>
+            {trailerId && <ClayButton
+              variant="secondary"
+              icon={<Play className="h-4 w-4" aria-hidden="true" />}
+              onClick={(event) => onWatchTrailer(movie, event)}
+              ref={trailerTriggerRef}
+            >Watch trailer</ClayButton>}
           </div>
         </div>
       </m.div>}
     </AnimatePresence>
   </div>
+}
+
+function TrailerDialog({ movie, trailerId, closeRef, onClose, onExitComplete }) {
+  const isPresent = useIsPresent()
+  const titleId = `trailer-dialog-title-${movie.id}`
+
+  useEffect(() => {
+    closeRef.current?.focus()
+  }, [closeRef])
+
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onClose()
+      } else if (event.key === 'Tab') {
+        const dialog = document.getElementById(titleId)?.closest('[role="dialog"]')
+        const focusable = dialog?.querySelectorAll('button:not([disabled]), a[href], iframe')
+        if (!focusable?.length) return
+        const first = focusable[0]
+        const last = focusable[focusable.length - 1]
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [onClose, titleId])
+
+  return <m.div
+    className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4"
+    initial={{ opacity: 0 }}
+    animate={{ opacity: 1 }}
+    exit={{ opacity: 0 }}
+    transition={{ duration: 0.2, ease: EASE_OUT }}
+    onMouseDown={(event) => {
+      if (event.target === event.currentTarget) onClose()
+    }}
+    onAnimationComplete={() => {
+      if (!isPresent) onExitComplete()
+    }}
+  >
+    <m.section
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      initial={{ opacity: 0, scale: 0.96 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.96 }}
+      transition={{ duration: 0.2, ease: EASE_OUT }}
+      className="clay-card relative w-full max-w-3xl p-3 sm:p-5"
+    >
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 id={titleId} className="font-display text-xl text-white">{movie.title} trailer</h2>
+        <button ref={closeRef} type="button" onClick={onClose} aria-label="Close trailer" className="flex h-10 w-10 items-center justify-center rounded-xl border border-cinema-border bg-cinema-raised text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinema-accent">
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+      {isPresent && <TrailerPlayer movie={movie} trailerId={trailerId} autoplay />}
+    </m.section>
+  </m.div>
 }
 
 export function HeroCarousel({ movies, onSelect, now }) {
@@ -77,6 +153,9 @@ export function HeroCarousel({ movies, onSelect, now }) {
   const [autoplayPaused, setAutoplayPaused] = useState(reducedMotion)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
+  const [trailerMovie, setTrailerMovie] = useState(null)
+  const trailerTriggerRef = useRef(null)
+  const trailerCloseRef = useRef(null)
   const today = getLocalDateString(now)
   const dates = useMemo(() => getScreeningDates(now), [now])
   const nextShowings = useMemo(() => slides.map((movie) => getNextShowtime(dates, MOVIE_CONFIG[movie.id].showtimes, now)), [dates, now, slides])
@@ -108,7 +187,7 @@ export function HeroCarousel({ movies, onSelect, now }) {
       if (document.hidden) {
         plugin?.stop()
         setAutoplayPaused(true)
-      } else if (!reducedMotion && !hovered && !focused) {
+      } else if (!reducedMotion && !hovered && !focused && !trailerMovie) {
         plugin?.play()
         setAutoplayPaused(false)
       }
@@ -116,17 +195,23 @@ export function HeroCarousel({ movies, onSelect, now }) {
     document.addEventListener('visibilitychange', updateVisibility)
     updateVisibility()
     return () => document.removeEventListener('visibilitychange', updateVisibility)
-  }, [emblaApi, focused, hovered, reducedMotion])
+  }, [emblaApi, focused, hovered, reducedMotion, trailerMovie])
 
   const pauseAutoplay = useCallback(() => {
     emblaApi?.plugins().autoplay?.stop()
     setAutoplayPaused(true)
   }, [emblaApi])
   const resumeAutoplay = useCallback((focusIsLeaving = false) => {
-    if (reducedMotion || document.hidden || hovered || (focused && !focusIsLeaving)) return
+    if (reducedMotion || document.hidden || hovered || trailerMovie || (focused && !focusIsLeaving)) return
     emblaApi?.plugins().autoplay?.play()
     setAutoplayPaused(false)
-  }, [emblaApi, focused, hovered, reducedMotion])
+  }, [emblaApi, focused, hovered, reducedMotion, trailerMovie])
+  const openTrailer = (movie, event) => {
+    trailerTriggerRef.current = event.currentTarget
+    setTrailerMovie(movie)
+    pauseAutoplay()
+  }
+  const closeTrailer = useCallback(() => setTrailerMovie(null), [])
   const onMouseEnter = () => {
     setHovered(true)
     pauseAutoplay()
@@ -134,8 +219,10 @@ export function HeroCarousel({ movies, onSelect, now }) {
   const onMouseLeave = () => {
     setHovered(false)
     if (!focused) {
-      emblaApi?.plugins().autoplay?.play()
-      setAutoplayPaused(reducedMotion)
+      if (!reducedMotion && !trailerMovie) {
+        emblaApi?.plugins().autoplay?.play()
+        setAutoplayPaused(false)
+      }
     }
   }
   const onFocusCapture = () => {
@@ -160,7 +247,7 @@ export function HeroCarousel({ movies, onSelect, now }) {
   return <ClayCard as="section" tabIndex={0} aria-label="Featured movies" aria-roledescription="carousel" className="hero-spotlight relative mb-9 overflow-hidden p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cinema-accent" onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} onFocusCapture={onFocusCapture} onBlurCapture={onBlurCapture} onKeyDown={onKeyDown}>
     <div ref={emblaRef} className="overflow-hidden">
       <div className="flex">
-        {slides.map((movie, index) => <CarouselSlide key={movie.id} movie={movie} index={index} activeIndex={selectedIndex} length={slides.length} nextShowing={nextShowings[index]} today={today} onSelect={onSelect} />)}
+        {slides.map((movie, index) => <CarouselSlide key={movie.id} movie={movie} index={index} activeIndex={selectedIndex} length={slides.length} nextShowing={nextShowings[index]} today={today} onSelect={onSelect} onWatchTrailer={openTrailer} trailerTriggerRef={trailerTriggerRef} />)}
       </div>
     </div>
     <div className="flex items-center justify-between gap-4 border-t border-cinema-border bg-cinema-background/90 px-4 py-3 sm:px-6">
@@ -175,5 +262,8 @@ export function HeroCarousel({ movies, onSelect, now }) {
         <button type="button" aria-label="Next featured movie" onClick={() => emblaApi?.scrollNext()} className="flex h-10 w-10 items-center justify-center rounded-xl border border-cinema-border bg-cinema-raised text-neutral-100 hover-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinema-accent"><ArrowRight className="h-5 w-5" aria-hidden="true" /></button>
       </div>
     </div>
+    {createPortal(<AnimatePresence onExitComplete={() => trailerTriggerRef.current?.focus()}>
+      {trailerMovie && <TrailerDialog key={trailerMovie.id} movie={trailerMovie} trailerId={getTrailerId(trailerMovie.id)} closeRef={trailerCloseRef} onClose={closeTrailer} onExitComplete={() => trailerTriggerRef.current?.focus()} />}
+    </AnimatePresence>, document.body)}
   </ClayCard>
 }
