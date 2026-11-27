@@ -11,7 +11,7 @@ function seedFor(id) {
 export const MOVIE_CONFIG = Object.fromEntries(movies.map((movie) => {
   const seed = seedFor(movie.id)
   return [movie.id, {
-    duration: 90 + seed % 51,
+    duration: movie.duration,
     price: 250 + (seed % 7) * 40,
     description: movie.description,
     showtimes: SHOWTIMES,

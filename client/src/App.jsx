@@ -180,7 +180,9 @@ function HomePage() {
   const filtered = useMemo(() => {
     const result = movies.filter((movie) => movie.title.toLowerCase().includes(query.trim().toLowerCase()) && (genre === ALL_GENRES || movie.genre === genre))
     if (sort === 'duration') result.sort((a, b) => MOVIE_CONFIG[a.id].duration - MOVIE_CONFIG[b.id].duration)
+    if (sort === 'duration-longest') result.sort((a, b) => MOVIE_CONFIG[b.id].duration - MOVIE_CONFIG[a.id].duration)
     if (sort === 'price') result.sort((a, b) => MOVIE_CONFIG[a.id].price - MOVIE_CONFIG[b.id].price)
+    if (sort === 'price-highest') result.sort((a, b) => MOVIE_CONFIG[b.id].price - MOVIE_CONFIG[a.id].price)
     return result
   }, [query, genre, sort])
   const selectMovie = (movie) => {
@@ -217,7 +219,7 @@ function HomePage() {
           <label>
             <span className="sr-only">Sort movies</span>
             <select value={sort} onChange={(event) => setSort(event.target.value)} className="h-11 w-full rounded-2xl border border-cinema-border bg-cinema-raised px-3 text-sm text-neutral-100 shadow-clay-pressed focus:border-cinema-accent focus:outline-none focus:ring-2 focus:ring-cinema-accent">
-              <option value="featured">Sort: Featured</option><option value="duration">Duration: shortest</option><option value="price">Price: lowest</option>
+              <option value="featured">Sort: Featured</option><option value="duration">Duration: shortest</option><option value="duration-longest">Duration: longest</option><option value="price">Price: lowest</option><option value="price-highest">Price: highest</option>
             </select>
           </label>
           <button onClick={resetFilters} className="min-h-11 rounded-2xl border border-cinema-border px-4 text-sm text-neutral-300 hover-surface focus-visible:outline-2 focus-visible:outline-cinema-accent">Reset</button>

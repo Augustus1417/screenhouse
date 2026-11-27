@@ -3,20 +3,23 @@
     "id": 1,
     "title": "Hexed",
     "genre": "Fantasy",
+    "duration": 103,
     "imgCover": "/movie-covers/Hexed.jpg",
     "description": "An impulsive and unconventional teenage girl named Billie discovers she possesses secret magical abilities that transport her out of suburbia into Hexe, a hidden realm of witches. Forced to team up with her cautious mother, Alice, she navigates a dangerous world ruled by a deceptive queen. Together, they uncover long-buried family mysteries that could change the world of witches forever."
   },
   {
     "id": 2,
-    "title": "Look Back (2026)",
+    "title": "Look Back",
     "genre": "Drama",
+    "duration": 100,
     "imgCover": "/movie-covers/Look Back.jpeg",
     "description": "Based on Tatsuki Fujimoto's beloved manga, this live-action drama follows Fujino, an outgoing student praised for her school newspaper comics, and Kyomoto, a reclusive classmate with extraordinary artistic talent. What begins as a one-sided artistic rivalry blossoms into a deep friendship and creative partnership over their shared passion for drawing manga. As they grow into adulthood, an unexpected tragedy tests their bond and forces Fujino to reflect on the true cost and meaning of art."
   },
   {
     "id": 3,
-    "title": "Remember (2026)",
+    "title": "Remember",
     "genre": "Drama",
+    "duration": 111,
     "imgCover": "/movie-covers/Remember.jpg",
     "description": "Set against the wintry backdrop of Quebec, an estranged couple who have forgotten how to love each other reunite to pretend they are still happily married. They stage this reconciliation for the sake of their young daughter, Ella, who has been diagnosed with a rare illness that is steadily erasing her memories. As they revisit moments from their past to comfort her, they discover that love has a long memory of its own."
   },
@@ -24,6 +27,7 @@
     "id": 4,
     "title": "Status: Rejected",
     "genre": "Romance",
+    "duration": 90,
     "imgCover": "/movie-covers/Status Rejected.jpeg",
     "description": "After suffering her fourth U.S. visa rejection, 69-year-old widow Biring feels her dream of reuniting with her son in America slipping away while living in a tense household with her daughter and granddaughter. Introduced to social media by an old friend, she enters an unexpected online romance with a charming American stranger named Steve. As her world begins to revolve around a screen, the line between genuine connection and delusion blurs, testing her sense of self-worth and family."
   },
@@ -31,6 +35,7 @@
     "id": 5,
     "title": "The Hunger Games: Sunrise on the Reaping",
     "genre": "Sci-Fi",
+    "duration": 158,
     "imgCover": "/movie-covers/The Hunger Games Sunrise on the Reaping.jpg",
     "description": "Set 24 years before the events of the original Hunger Games, this prequel begins on the morning of the reaping for the 50th Hunger Games, also known as the Second Quarter Quell. Sixteen-year-old Haymitch Abernathy is torn from his family and love in District 12 to compete in a deadly arena where twice the usual number of tributes are forced to fight. Faced with impossible odds and Capitol manipulation, Haymitch must rely on his wits and resilience to survive."
   },
@@ -38,6 +43,7 @@
     "id": 6,
     "title": "Focker In-Law",
     "genre": "Comedy",
+    "duration": 105,
     "imgCover": "/movie-covers/Focker In-Law.avif",
     "description": "Family chaos erupts once again when Greg and Pam Focker's son, Henry, decides to propose to his strong-willed fiancée, Olivia, a life coach and former FBI hostage negotiator. As the couple brings their families together, Greg worries about the match while retired CIA patriarch Jack Byrnes puts the newcomer through his infamous circle-of-trust trials. Old rivalries and strict family traditions collide in another round of comedic misunderstandings."
   },
@@ -45,6 +51,7 @@
     "id": 7,
     "title": "Laya",
     "genre": "Drama",
+    "duration": 112,
     "imgCover": "/movie-covers/Laya.jpeg",
     "description": "Against the coastal backdrop of Oslob, Cebu, a restless young woman drifts from place to place while carrying unresolved anger over the childhood loss of her father. Her path crosses with a lonely, scarred ex-convict who is equally haunted by the shadows of his past. Drawn together by shared trauma and isolation, the two form a fragile connection as they search for redemption and freedom."
   },
@@ -52,6 +59,7 @@
     "id": 8,
     "title": "Victorian Psycho",
     "genre": "Horror",
+    "duration": 102,
     "imgCover": "/movie-covers/Victorian Psycho.jpeg",
     "description": "In 1858, an eccentric young governess named Winifred Notty arrives at the remote gothic estate of Ensor House to teach the wealthy family's children proper manners and history. Behind her polite Victorian demeanor, however, Winifred harbors dark, homicidal impulses fueled by class resentment and rigid societal expectations. As household staff members mysteriously begin to disappear, the manor's owners start to suspect that something is deeply wrong with their new hire."
   },
@@ -59,6 +67,7 @@
     "id": 9,
     "title": "The Further Mis-Adventures of Cliff Booth",
     "genre": "Action",
+    "duration": 143,
     "imgCover": "/movie-covers/The Further Mis-Advetures of Cliff Booth.jpg",
     "description": "Set in 1977, eight years after the events of Once Upon a Time in Hollywood, former stuntman Cliff Booth now scrapes by working odd jobs and acting as an extralegal fixer for Tinseltown's elite. When a talent agent hires him to handle a messy situation for a volatile television star, Cliff is pulled into a tangled web of blackmail, theft, and gangsters across Los Angeles. Navigating showbiz ambition and violent underworld threats, he relies on his signature charm and streetwise grit to survive."
   },
@@ -66,6 +75,7 @@
     "id": 10,
     "title": "You Can See Everything",
     "genre": "Drama",
+    "duration": 174,
     "imgCover": "/movie-covers/You Can See Everything.jpg",
     "description": "Thirty-four days before reporting to federal prison for defrauding investors, disgraced Theranos founder Elizabeth Holmes invites a skeptical documentary film crew to capture her final weeks of freedom. What starts as a tightly controlled portrait of the controversial biotech executive and her partner evolves into a sprawling, three-year examination of ambition, denial, and self-deception. Through intimate access and pointed questioning, the film dissects the blurred lines between image and truth."
   },
@@ -73,6 +83,7 @@
     "id": 11,
     "title": "Wildwood",
     "genre": "Animation",
+    "duration": 132,
     "imgCover": "/movie-covers/Wildwood.jpg",
     "description": "When her baby brother is kidnapped by a murder of crows and taken into an uncharted forest outside Portland, a headstrong teenager named Prue sets out with her classmate Curtis to rescue him. Inside the hidden, enchanted realm of Wildwood, they encounter talking animals, rival factions, and a grieving outcast named Alexandra whose ambitions threaten to plunge the woods into war. Together, the two kids must brave magic and danger to bring their family back together."
   },
@@ -80,6 +91,7 @@
     "id": 12,
     "title": "Godzilla Minus Zero",
     "genre": "Sci-Fi",
+    "duration": 135,
     "imgCover": "/movie-covers/Godzilla Minus Zero.jpg",
     "description": "Two years after surviving their harrowing encounter with Godzilla, Kōichi Shikishima and his family attempt to rebuild their lives in 1949 postwar Japan. Just as the nation begins to find hope and stability, a catastrophic new threat emerges in the form of the three-headed monster King Ghidorah. As Godzilla regenerates and returns, humanity is caught in the middle of a colossal clash that pushes Japan back to the brink of annihilation."
   }
